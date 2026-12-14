@@ -165,12 +165,12 @@ button.pb.add.sel{border-color:var(--gftb);color:var(--gft);border-style:solid}
 const HP = new URLSearchParams(location.hash.slice(1));
 const K = HP.get("k") || "";
 const RELAY = "https://script.google.com/macros/s/" + (HP.get("s") || "AKfycbyujhq_7QMAJE6q6yaFFaqi95uG-7qKKTlUnmiRM5PSg8-4-Wktc21x67JOp7MvNMii") + "/exec";
-const PN = { magnex: "MAGNEX", booth: "MAGNEX Booth (תוסף)", "booth-solo": "MAGNEX Booth Station", darkroom: "MAGNEX Lab (תוסף)", pocket: "MAGNEX Pocket (תוסף)", loupe: "MAGNEX Loupe (תוסף)", loupeprint: "MAGNEX Loupe הדפסה (תוסף)", owner: "הכול (בעלים)", "?": "רישיון" };
+const PN = { magnex: "MAGNEX", booth: "MAGNEX Booth (תוסף)", "booth-solo": "MAGNEX Booth Station", darkroom: "MAGNEX Lab (תוסף)", pocket: "MAGNEX Pocket (תוסף)", loupe: "MAGNEX Loupe (תוסף)", loupeprint: "MAGNEX Loupe הדפסה (תוסף)", "mxbooth-pnp": "MX Booth P&P", "mxpocket-pnp": "MX Pocket P&P", "mxlite-pnp": "MX Lite P&P", owner: "הכול (בעלים)", "?": "רישיון" };
 const PAYN = { bit: "ביט", paybox: "פייבוקס", bank: "העברה בנקאית", other: "אחר" };
-const ALLP = ["magnex", "booth", "booth-solo", "darkroom", "pocket", "loupe", "loupeprint"];
+const ALLP = ["magnex", "booth", "booth-solo", "darkroom", "pocket", "loupe", "loupeprint", "mxbooth-pnp", "mxpocket-pnp", "mxlite-pnp"];
 PN.gift = "🎁 MAGNEX · הטבה";   // b111: a benefit-code license (half a year)
 const ADDONS = ["booth", "darkroom", "pocket", "loupe", "loupeprint"];
-const PS = { magnex: "MAGNEX", booth: "Booth", "booth-solo": "Booth Station", darkroom: "Lab", pocket: "Pocket", loupe: "Loupe", loupeprint: "Loupe הדפסה", owner: "הכול (בעלים)" };
+const PS = { magnex: "MAGNEX", booth: "Booth", "booth-solo": "Booth Station", darkroom: "Lab", pocket: "Pocket", loupe: "Loupe", loupeprint: "Loupe הדפסה", "mxbooth-pnp": "MX Booth P&P", "mxpocket-pnp": "MX Pocket P&P", "mxlite-pnp": "MX Lite P&P", owner: "הכול (בעלים)" };
 const GST = { active: ["פעיל", "a"], waiting: ["ממתין לאישור", "w"], stopped: ["⏸ נעצר", "s"], ended: ["הסתיים", "e"] };
 let PANEL = {}, PF = {};   // the open action panel per computer code + what was typed in it
 const $ = s => document.querySelector(s);
@@ -521,7 +521,7 @@ function render() {
       ${contact(r.phone, r.email)}
       ${c && c.st !== "error" ? stLine(c) : `
       <div style="margin-top:10px"><input type="text" class="pn" value="${esc(e.name)}" placeholder="שם הלקוח (יופיע ברישיון)"></div>
-      <div class="chips">${["magnex", "booth", "booth-solo", "darkroom", "pocket", "loupe", "loupeprint"].map(p => `<label class="ck"><input type="checkbox" class="pp" value="${p}" ${e.products.includes(p) ? "checked" : ""}>${PN[p]}</label>`).join("")}</div>
+      <div class="chips">${["magnex", "booth", "booth-solo", "darkroom", "pocket", "loupe", "loupeprint", "mxbooth-pnp", "mxpocket-pnp", "mxlite-pnp"].map(p => `<label class="ck"><input type="checkbox" class="pp" value="${p}" ${e.products.includes(p) ? "checked" : ""}>${PN[p]}</label>`).join("")}</div>
       <div class="acts"><button class="pri ap">✅ התשלום התקבל – הפעל</button><button class="rj">✖ דחה</button></div>${c ? stLine(c) : ""}`}
     </div>`;
   }).join("") : `<div class="empty">אין בקשות ממתינות 🎉</div>`;
