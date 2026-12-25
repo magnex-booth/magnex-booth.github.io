@@ -132,6 +132,16 @@ button.pb.add.sel{border-color:var(--gftb);color:var(--gft);border-style:solid}
 .big{position:fixed;inset:0;z-index:20;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
 .big img{max-width:100%;max-height:80vh;border-radius:10px;background:#fff}
 .kv a{color:inherit}
+
+/* 251226: one tab per list (subscribers / running trials / ended trials / disabled) - the tab only chooses which cards are shown */
+.subT{display:flex;gap:4px;margin:14px 0 8px}
+.subT button{flex:1;min-width:0;white-space:nowrap;border-radius:20px;padding:7px 2px;font-weight:600;font-size:12px;display:flex;gap:4px;align-items:center;justify-content:center}
+.subT button.on{background:var(--acc);color:#fff;border-color:transparent}
+.subT .n{background:var(--acc);color:#fff;border-radius:10px;padding:0 6px;font-size:11px}
+.subT button.on .n{background:#fff;color:var(--acc)}
+#tH,#cH{display:none!important}
+body[data-sub=subs] #trial,body[data-sub=off] #trial,body[data-sub=trial] #cust,body[data-sub=ended] #cust{display:none}
+body[data-sub=subs] #cust .card[data-sub=off],body[data-sub=off] #cust .card[data-sub=subs],body[data-sub=trial] #trial .card[data-sub=ended],body[data-sub=ended] #trial .card[data-sub=trial]{display:none}
 </style>
 </head>
 <body>
@@ -153,7 +163,8 @@ button.pb.add.sel{border-color:var(--gftb);color:var(--gft);border-style:solid}
   <div id="pend"><div class="empty">טוען…</div></div>
   <h2 id="gH" class="gh">🎁 רישיונות מתנה · קוד הטבה</h2>
   <div id="gift"></div>
-  <h2 id="tH" hidden>בתקופת ניסיון</h2>
+  <nav class="subT" id="subT"><button data-s="subs">👥 מנויים <span class="n">0</span></button><button data-s="trial">🕒 בניסיון <span class="n">0</span></button><button data-s="ended">⌛ הסתיים <span class="n">0</span></button><button data-s="off">⛔ הושבתו <span class="n">0</span></button></nav><div class="empty" id="subNone" hidden>אין כאן אף אחד כרגע</div>
+<h2 id="tH" hidden>בתקופת ניסיון</h2>
   <div id="trial"></div>
   <h2 id="cH">לקוחות</h2>
   <div id="cust"></div>
@@ -494,6 +505,24 @@ function bindKill() {
     setTimeout(() => { if (KARM.k === k && Date.now() >= KARM.until) { KARM = { k: "", until: 0 }; render(); } }, 6100);
   });
 }
+let SUB = "subs"; try { SUB = localStorage.getItem("mxadm_sub") || "subs"; } catch (e) { }
+document.body.dataset.sub = SUB;
+function subSync() {
+  document.body.dataset.sub = SUB;
+  const q = x => document.querySelectorAll(x).length, n = { subs: q("#cust .card[data-sub=subs]"), trial: q("#trial .card[data-sub=trial]"), ended: q("#trial .card[data-sub=ended]"), off: q("#cust .card[data-sub=off]") };
+  document.querySelectorAll("#subT button").forEach(b => { b.classList.toggle("on", b.dataset.s === SUB); b.querySelector(".n").textContent = n[b.dataset.s]; });
+  $("#subNone").hidden = n[SUB] > 0 || ((SUB === "subs" || SUB === "off") && !!document.querySelector("#cust .empty"));   // an empty list already says so itself
+}
+function setSub(x) { SUB = x; try { localStorage.setItem("mxadm_sub", x); } catch (e) { } subSync(); }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#subT button"); if (b) setSub(b.dataset.s); });
+// a trial that ended: the same message as on the iMac, opened ready in WhatsApp / mail (the owner presses "send" there)
+const TMSG = n => `היי${n ? " " + n : ""}, כאן ערן מ-MAGNEX. תקופת הניסיון שלך הסתיימה, ורציתי לשאול איך היה לך עם התוכנה. יש משהו שהיית רוצה שנשנה או נסדר?\nאם תרצה עוד 14 יום ניסיון, פשוט תחזיר לי הודעה ואפעיל לך.`;
+function tMsg(t) {
+  const m = encodeURIComponent(TMSG(String(t.name || "").trim().split(" ")[0])); let h = "";
+  if (tel(t.phone)) h += `<a class="btn" target="_blank" href="https://wa.me/${esc(wa(t.phone))}?text=${m}">💬 הודעה בוואטסאפ</a>`;
+  if (t.email) h += `<a class="btn" href="mailto:${esc(t.email)}?subject=${encodeURIComponent("MAGNEX – איך היה הניסיון?")}&body=${m}">✉️ הודעה במייל</a>`;
+  return `<div class="links">${h || '<span class="mut">אין טלפון או מייל, ולכן אי אפשר לשלוח הודעה</span>'}</div>`;
+}
 function render() {
   if (!ST) return;
   const on = Date.now() - ST.hb < 120000;
@@ -509,7 +538,7 @@ function render() {
   // b111: status tiles
   const tl = [["pH", "⏳", P.length, "ממתינות"], ["gH", "🎁", GL.length, "מתנות", "gft"], ["tH", "🕒", T.length, "בניסיון"], ["cH", "👥", (S?.customers || []).length, "לקוחות"]];
   $("#tiles").innerHTML = tl.map(([to, ic, n, t, cl]) => `<div class="tile${cl ? " " + cl : ""}" data-to="${to}"><b>${n}</b><span>${ic} ${t}</span></div>`).join("");
-  $("#tiles").querySelectorAll(".tile").forEach(x => x.onclick = () => { const h = $("#" + x.dataset.to); if (h && !h.hidden) h.scrollIntoView({ behavior: "smooth", block: "start" }); });
+  $("#tiles").querySelectorAll(".tile").forEach(x => x.onclick = () => { const h = $("#" + x.dataset.to); if (x.dataset.to === "tH" || x.dataset.to === "cH") { setSub(x.dataset.to === "tH" ? "trial" : "subs"); return $("#subT").scrollIntoView({ behavior: "smooth", block: "start" }); } if (h && !h.hidden) h.scrollIntoView({ behavior: "smooth", block: "start" }); });
   $("#pH").textContent = `בקשות ממתינות${P.length ? " · " + P.length : ""}`;
   $("#pend").innerHTML = P.length ? P.map(r => {
     const c = cmdFor(x => (x.a === "approve" || x.a === "reject") && x.body?.rid === r.id);
@@ -569,7 +598,7 @@ function render() {
     const gchip = its.find(x => x.p === "gift");
     const last = cmdFor(x => x.body?.code === c.code && x.a !== "approve" && x.a !== "reject" && Date.now() - x.t < 600000);
     const open = OPEN.has(c.code);
-    return `<div class="card${killOff(c.code) ? " off" : ""}">
+    return `<div class="card${killOff(c.code) ? " off" : ""}" data-sub="${killOff(c.code) || (n => n.length && n.every(it => it.rev))(its.filter(it => it.p !== "gift")) ? "off" : "subs"}">
       <div class="row det-b" data-c="${esc(c.code)}" style="cursor:pointer"><span class="nm" style="flex:1">${esc(c.name || "—")}</span>${gm ? `<span class="gp">🎁</span>` : ""}${killBtn(c.code, c.name)}<button class="sm">${open ? "▲ סגור" : "👤 פרטים"}</button></div>${killCfm(c.code)}
       ${open ? `<div class="code">${esc(c.code)}</div>
       ${prodRow(c.code, c.code, its.filter(x => x.p !== "gift"), mainOk, gchip ? chip(gchip) : "", chip)}${last ? stLine(last) : ""}
@@ -584,11 +613,12 @@ function render() {
   $("#tH").hidden = !T.length; $("#tH").textContent = `🕒 בתקופת ניסיון · ${T.length}`;
   // b150: the days count down here too – the customer's MAGNEX reports only when it is open and online
   T.forEach(t => { if (t.st === "trial") { t.days = Math.max(0, (+t.days || 0) - Math.floor((Date.now() - (+t.last || Date.now())) / 86400000)); if (!t.days) t.st = "expired"; } });
-  $("#trial").innerHTML = T.map(t => { const open = OPEN.has("t:" + t.code); return `<div class="card${killOff(t.code) ? " off" : ""}"><div class="row det-b" data-c="t:${esc(t.code)}" style="cursor:pointer"><span class="nm" style="flex:1">${esc(t.name || (t.app === "booth-solo" ? "MAGNEX Booth Station" : "MAGNEX"))}</span>${killOff(t.code) ? "" : `<span class="pc ${t.st === "trial" ? "wait" : "rv"}">${t.st === "trial" ? `🕒 נותרו ${t.days} ימים` : "הניסיון נגמר"}</span>`}${killBtn(t.code, t.name)}<button class="sm">${open ? "▲ סגור" : "👤 פרטים"}</button></div>${killCfm(t.code)}
+  $("#trial").innerHTML = T.map(t => { const open = OPEN.has("t:" + t.code); return `<div class="card${killOff(t.code) ? " off" : ""}" data-sub="${t.st === "trial" && !killOff(t.code) ? "trial" : "ended"}"><div class="row det-b" data-c="t:${esc(t.code)}" style="cursor:pointer"><span class="nm" style="flex:1">${esc(t.name || (t.app === "booth-solo" ? "MAGNEX Booth Station" : "MAGNEX"))}</span>${killOff(t.code) ? "" : `<span class="pc ${t.st === "trial" ? "wait" : "rv"}">${t.st === "trial" ? `🕒 נותרו ${t.days} ימים` : "הניסיון נגמר"}</span>`}${killBtn(t.code, t.name)}<button class="sm">${open ? "▲ סגור" : "👤 פרטים"}</button></div>${killCfm(t.code)}
     ${open ? `<div class="code">${esc(t.code)}</div><div class="mut">${t.app === "booth-solo" ? "MAGNEX Booth Station" : "MAGNEX"} ${esc(t.ver)} · הותקן ${new Date(t.first).toLocaleDateString("he-IL")} · נראה ${ago(t.last)}</div>${contact(t.phone, t.email)}
     ${(() => { const l = cmdFor(x => x.body?.code === t.code && Date.now() - x.t < 600000); return l ? stLine(l) : ""; })()}
-    <div class="acts"><button class="sm ext" data-c="${esc(t.code)}" data-n="${esc(t.name || "")}" data-l="${t.st === "trial" ? +t.days || 0 : 0}">➕ עוד 14 יום ניסיון</button><button class="sm opn" data-key="${esc(t.code)}" data-c="${esc(t.code)}" data-k="addprod">💳 הפעל – שילם</button><button class="sm opn" data-key="${esc(t.code)}" data-c="${esc(t.code)}" data-k="gift">🎁 הפעל במתנה</button><button class="sm ghost fgt" data-c="${esc(t.code)}">🙈 הסתר</button></div>
+    ${t.st === "trial" ? "" : tMsg(t)}<div class="acts"><button class="sm ext" data-c="${esc(t.code)}" data-n="${esc(t.name || "")}" data-l="${t.st === "trial" ? +t.days || 0 : 0}">➕ עוד 14 יום ניסיון</button><button class="sm opn" data-key="${esc(t.code)}" data-c="${esc(t.code)}" data-k="addprod">💳 הפעל – שילם</button><button class="sm opn" data-key="${esc(t.code)}" data-c="${esc(t.code)}" data-k="gift">🎁 הפעל במתנה</button><button class="sm ghost fgt" data-c="${esc(t.code)}">🙈 הסתר</button></div>
     ${panel(t.code, t.code, t.name || "", [], t, false)}` : ""}</div>`; }).join("");
+  subSync();
   $("#trial").querySelectorAll(".det-b").forEach(b => b.onclick = (ev) => { if (ev.target.closest(".pnl,.acts,a,input,textarea,select,button[data-kc]")) return; const k = b.dataset.c; OPEN.has(k) ? OPEN.delete(k) : OPEN.add(k); render(); });   // trials fold like the customers
   $("#cust").querySelectorAll(".det-b").forEach(b => b.onclick = (ev) => { if (ev.target.closest(".pnl,.acts,.chips,.prw,a,input,textarea,select,button[data-kc]")) return; const k = b.dataset.c; OPEN.has(k) ? OPEN.delete(k) : OPEN.add(k); render(); });
   bindActs(); bindKill();
